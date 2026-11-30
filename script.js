@@ -50,21 +50,33 @@ const headersSupabase = {
   "Content-Type": "application/json"
 };
 
+// Só grava na nuvem depois de ter lido a nuvem com sucesso.
+// Assim, uma falha de rede ao abrir a página nunca sobrescreve
+// os dados reais com os dados locais ou de exemplo.
+let servidorSincronizado = false;
+
+// Retorna { ok: true, data } quando o servidor respondeu (data = null se ainda
+// não há registro) ou { ok: false } quando não foi possível ler.
 async function carregarDoServidor() {
   try {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/dashboard?select=data&id=eq.main`, {
       headers: headersSupabase
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      console.error("Servidor respondeu com erro ao carregar:", res.status);
+      return { ok: false };
+    }
     const linhas = await res.json();
-    return linhas.length > 0 ? linhas[0].data : null;
+    if (!Array.isArray(linhas)) return { ok: false };
+    return { ok: true, data: linhas.length > 0 ? linhas[0].data : null };
   } catch (e) {
     console.error("Não foi possível carregar do servidor.", e);
-    return null;
+    return { ok: false };
   }
 }
 
 async function salvarNoServidor() {
+  if (!servidorSincronizado) return;
   try {
     await fetch(`${SUPABASE_URL}/rest/v1/dashboard?on_conflict=id`, {
       method: "POST",
@@ -265,16 +277,28 @@ document.getElementById("updateDate").addEventListener("input", e => {
 });
 
 async function iniciar() {
-  const dadosServidor = await carregarDoServidor();
+  const resposta = await carregarDoServidor();
+  const dadosServidor = resposta.ok ? resposta.data : null;
+
   if (dadosServidor && dadosServidor.ranking) {
     dados.titulo = dadosServidor.titulo ?? dados.titulo;
     dados.empresa = dadosServidor.empresa ?? dados.empresa;
     dados.dataAtualizacao = dadosServidor.dataAtualizacao ?? dados.dataAtualizacao;
     dados.ranking = Array.isArray(dadosServidor.ranking) ? dadosServidor.ranking : dados.ranking;
     dados.proximas = Array.isArray(dadosServidor.proximas) ? dadosServidor.proximas : dados.proximas;
+    servidorSincronizado = true;
     salvar();
-  } else {
+  } else if (resposta.ok && resposta.data === null) {
+    // Servidor respondeu e ainda não existe registro: cria o primeiro.
+    servidorSincronizado = true;
     await salvarNoServidor();
+  } else {
+    // Não foi possível ler a nuvem: mostra o aviso e não grava nada nela.
+    const aviso = document.querySelector(".hint");
+    if (aviso) {
+      aviso.textContent = "Sem conexão com o banco de dados. As alterações ficam só neste navegador e não serão gravadas na nuvem. Recarregue a página para tentar de novo.";
+      aviso.classList.add("hint-offline");
+    }
   }
   atualizarData();
   renderizar();

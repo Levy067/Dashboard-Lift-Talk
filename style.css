@@ -270,3 +270,8 @@ tbody tr:hover .btn-delete {
     text-align: center;
   }
 }
+
+.hint.hint-offline {
+  color: #b42318;
+  font-weight: 600;
+}
