@@ -543,6 +543,7 @@ textarea {
 }
 
 .cycle-dates input,
+.cycle-dates select,
 .eval-form input,
 .eval-form select,
 .eval-form textarea {
@@ -557,6 +558,7 @@ textarea {
 }
 
 .cycle-dates input:focus,
+.cycle-dates select:focus,
 .eval-form input:focus,
 .eval-form select:focus,
 .eval-form textarea:focus,
@@ -919,4 +921,22 @@ tr.fora-ciclo {
 
 .actions-wide {
   width: 110px;
+}
+
+.cycle-dates select {
+  min-width: 140px;
+  font-weight: 700;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.cycle-dates {
+  align-items: flex-end;
+}
+
+.cycle-period {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--navy);
+  padding-bottom: 10px;
 }

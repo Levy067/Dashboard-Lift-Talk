@@ -131,9 +131,24 @@ function diasEntre(isoA, isoB) {
   return Math.round((isoParaData(isoB) - isoParaData(isoA)) / 86400000);
 }
 
-function cicloPadrao() {
-  const ano = new Date().getFullYear();
-  return { inicio: `${ano}-05-01`, fim: `${ano}-11-30` };
+// O ciclo é sempre de maio a novembro; só o ano muda.
+const PRIMEIRO_ANO = 2026;
+let anoCiclo = Math.max(new Date().getFullYear(), PRIMEIRO_ANO);
+
+function cicloAtual() {
+  return { inicio: `${anoCiclo}-05-01`, fim: `${anoCiclo}-11-30` };
+}
+
+function anosDisponiveis() {
+  // Inclui o próximo ano para já poder planejar o ciclo seguinte.
+  let ultimo = Math.max(new Date().getFullYear() + 1, PRIMEIRO_ANO);
+  dados.apresentacoes.forEach(ap => {
+    const ano = Number((ap.data || "").slice(0, 4));
+    if (ano > ultimo) ultimo = ano;
+  });
+  const anos = [];
+  for (let a = ultimo; a >= PRIMEIRO_ANO; a--) anos.push(a);
+  return anos;
 }
 
 /* ------------------------------------------------------------------ */
@@ -151,9 +166,9 @@ function dadosVazios() {
     titulo: "Lift Talks",
     empresa: "Lift Contabilidade",
     dataAtualizacao: "",
-    ciclo: cicloPadrao(),
     apresentacoes: [],
-    avaliacoes: []
+    avaliacoes: [],
+    importacoes: []
   };
 }
 
@@ -167,9 +182,9 @@ function normalizar(bruto) {
     titulo: bruto.titulo || base.titulo,
     empresa: bruto.empresa || base.empresa,
     dataAtualizacao: bruto.dataAtualizacao || "",
-    ciclo: bruto.ciclo && bruto.ciclo.inicio && bruto.ciclo.fim ? bruto.ciclo : base.ciclo,
     apresentacoes: Array.isArray(bruto.apresentacoes) ? bruto.apresentacoes : [],
-    avaliacoes: Array.isArray(bruto.avaliacoes) ? bruto.avaliacoes : []
+    avaliacoes: Array.isArray(bruto.avaliacoes) ? bruto.avaliacoes : [],
+    importacoes: Array.isArray(bruto.importacoes) ? bruto.importacoes : []
   };
 
   if (bruto.versao !== VERSAO_DADOS) {
@@ -185,7 +200,8 @@ function normalizar(bruto) {
           apresentador: (p.nome || "").trim(),
           tema: "",
           situacao: iso < hoje ? "ocorreu" : "agendada",
-          youtube: ""
+          youtube: "",
+          origem: "migracao"
         });
       });
     }
@@ -196,6 +212,61 @@ function normalizar(bruto) {
   }
 
   return dados;
+}
+
+// Histórico de 2026 (planilha de controle). Entra uma única vez nos dados.
+const HISTORICO_2026 = [
+  ["2026-05-18", "Tom Gomes", "SCP na prática", "youtube"],
+  ["2026-05-18", "Pedro Levi", "Gestão de tempo e produtividade", "youtube"],
+  ["2026-05-25", "Felipe Dias", "BPO financeiro", "youtube"],
+  ["2026-06-01", "Iury Pires", "Declaração de criptoativos", "youtube"],
+  ["2026-06-08", "Lucas Balbino", "Era da IA no trabalho", "youtube"],
+  ["2026-06-15", "Leandro Rodrigues", "Reforma tributária", "youtube"],
+  ["2026-06-22", "Cristian Weverton", "Ativo imobilizado", "youtube"],
+  ["2026-06-29", "Gabriel Marques", "A nova DRE", "youtube"],
+  ["2026-07-06", "Cristian Weverton", "Reforma tributária", "youtube"],
+  ["2026-07-13", "Pedro Levi", "Proteção de nome empresarial", "youtube"],
+  ["2026-07-20", "Iury Pires", "Folha de pagamento na prática", "youtube"],
+  ["2026-07-27", "Valéria Campos", "Empréstimo consignado", "youtube"],
+  ["2026-08-03", "Felipe Dias", "ICMS", "youtube"],
+  ["2026-08-10", "Lucas Balbino", "Inteligência Emocional", "ocorreu"],
+  ["2026-08-17", "Leandro Rodrigues", "Comunicação que resolve", "youtube"],
+  ["2026-08-24", "Camila Carneiro", "O que é MEI?", "youtube"],
+  ["2026-09-08", "Érica Mendes", "Contabilidade básica para não contadores", "ocorreu"],
+  ["2026-09-14", "Pedro Levi", "Sociedade Anônima Fechada", "ocorreu"],
+  ["2026-09-21", "Cristian Weverton", "DFC", "ocorreu"],
+  ["2026-09-21", "Érica Mendes", "Nação Dopamina", "ocorreu"],
+  ["2026-09-28", "Lucas Balbino", "O que é SEO?", "ocorreu"],
+  ["2026-10-05", "Camila Carneiro", "Seu limite não é seu dinheiro", "ocorreu"],
+  ["2026-10-13", "Leandro Rodrigues", "Proteção Patrimonial do Sócio LTDA", "ocorreu"],
+  ["2026-11-03", "Pedro Levi", "Viabilidade para Abertura de Empresa", "ocorreu"],
+  ["2026-11-09", "Valéria Campos", "Nova NR", "ocorreu"],
+  ["2026-11-09", "Lucas Balbino", "Marketing Pessoal", "ocorreu"],
+  ["2026-11-23", "Pedro Levi", "Por que empresários odeiam contador", "ocorreu"],
+  ["2026-11-30", "Camila Carneiro", "PF X PJ", "ocorreu"]
+];
+
+// Aplica importações pendentes. Retorna true se alterou os dados.
+function aplicarImportacoes(d) {
+  d.importacoes = Array.isArray(d.importacoes) ? d.importacoes : [];
+  if (d.importacoes.includes("historico-2026")) return false;
+
+  // O histórico substitui as talks de 2026 que vieram da conversão do formato antigo.
+  const comAvaliacao = new Set(d.avaliacoes.map(av => av.apresentacaoId));
+  d.apresentacoes = d.apresentacoes.filter(
+    ap => !(ap.origem === "migracao" && (ap.data || "").startsWith("2026") && !comAvaliacao.has(ap.id))
+  );
+
+  HISTORICO_2026.forEach(([data, apresentador, tema, situacao]) => {
+    const existe = d.apresentacoes.some(
+      ap => ap.data === data && chaveNome(ap.apresentador) === chaveNome(apresentador)
+    );
+    if (existe) return;
+    d.apresentacoes.push({ id: novoId(), data, apresentador, tema, situacao, youtube: "" });
+  });
+
+  d.importacoes.push("historico-2026");
+  return true;
 }
 
 function carregarLocal() {
@@ -307,7 +378,8 @@ function realizada(ap) {
 }
 
 function noCiclo(ap) {
-  return ap.data && ap.data >= dados.ciclo.inicio && ap.data <= dados.ciclo.fim;
+  const { inicio, fim } = cicloAtual();
+  return ap.data && ap.data >= inicio && ap.data <= fim;
 }
 
 function mediaAvaliacao(av) {
@@ -424,13 +496,13 @@ function renderizarCabecalho() {
   document.getElementById("company").textContent = dados.empresa;
   document.getElementById("updateDate").textContent = dados.dataAtualizacao || "—";
   document.getElementById("cycleChip").textContent =
-    `Ciclo ${formatarISO(dados.ciclo.inicio)} a ${formatarISO(dados.ciclo.fim)}`;
+    `Ciclo ${anoCiclo} · maio a novembro`;
   document.title = dados.titulo;
 }
 
 function renderizarRanking() {
   document.getElementById("rankingSub").textContent =
-    `Ciclo de ${formatarISO(dados.ciclo.inicio)} a ${formatarISO(dados.ciclo.fim)}`;
+    `Ciclo ${anoCiclo} · de ${formatarISO(cicloAtual().inicio)} a ${formatarISO(cicloAtual().fim)}`;
 
   const aguia = rankingAguia();
   document.getElementById("aguiaBody").innerHTML = aguia.length
@@ -468,9 +540,11 @@ function renderizarRanking() {
 }
 
 function renderizarVisaoGeral() {
-  const { inicio, fim } = dados.ciclo;
-  document.getElementById("cicloInicio").value = inicio;
-  document.getElementById("cicloFim").value = fim;
+  const { inicio, fim } = cicloAtual();
+  document.getElementById("cicloAno").innerHTML = anosDisponiveis()
+    .map(a => `<option value="${a}" ${a === anoCiclo ? "selected" : ""}>${a}</option>`)
+    .join("");
+  document.getElementById("cicloPeriodo").textContent = `${formatarISO(inicio)} a ${formatarISO(fim)}`;
 
   const hoje = hojeISO();
   const total = Math.max(diasEntre(inicio, fim) + 1, 1);
@@ -775,19 +849,9 @@ function renderizar() {
 });
 
 // Ciclo
-["cicloInicio", "cicloFim"].forEach(id => {
-  document.getElementById(id).addEventListener("change", e => {
-    const valor = e.target.value;
-    if (!valor) return renderizar();
-    const novo = { ...dados.ciclo, [id === "cicloInicio" ? "inicio" : "fim"]: valor };
-    if (novo.inicio > novo.fim) {
-      alert("O início do ciclo precisa ser antes do fim.");
-      return renderizar();
-    }
-    dados.ciclo = novo;
-    salvar(true);
-    renderizar();
-  });
+document.getElementById("cicloAno").addEventListener("change", e => {
+  anoCiclo = Number(e.target.value);
+  renderizar();
 });
 
 // Calendário
@@ -946,14 +1010,17 @@ async function iniciar() {
   if (resposta.ok && resposta.data) {
     dados = normalizar(resposta.data);
     servidorSincronizado = true;
-    // Grava de volta só se foi preciso converter o formato antigo.
-    if (resposta.data.versao !== VERSAO_DADOS) salvar(true);
+    const importou = aplicarImportacoes(dados);
+    // Grava de volta só se converteu o formato antigo ou importou o histórico.
+    if (importou || resposta.data.versao !== VERSAO_DADOS) salvar(true);
     else localStorage.setItem(STORAGE_KEY, JSON.stringify(dados));
   } else if (resposta.ok) {
     // Servidor respondeu e ainda não existe registro: cria o primeiro.
     servidorSincronizado = true;
+    aplicarImportacoes(dados);
     salvar(true);
   } else {
+    if (aplicarImportacoes(dados)) salvar();
     // Não foi possível ler a nuvem: mostra o aviso e não grava nada nela.
     document.getElementById("offlineBanner").hidden = false;
   }
