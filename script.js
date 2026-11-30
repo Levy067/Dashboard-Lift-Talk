@@ -1,8 +1,5 @@
 const STORAGE_KEY = "lift-talks-dashboard";
 
-const SUPABASE_URL = "https://attpbpqpkuwdqaxvgwnj.supabase.co";
-const SUPABASE_KEY = "sb_publishable_Tjz6uBg1ZC7JkjH_dJ1L3g_EGEpuPgZ";
-
 const VERSAO_DADOS = 2;
 
 /* ------------------------------------------------------------------ */
@@ -282,51 +279,62 @@ function carregarLocal() {
 let dados = carregarLocal();
 
 /* ------------------------------------------------------------------ */
-/* Supabase                                                            */
+/* Firebase (Firestore)                                                */
 /* ------------------------------------------------------------------ */
 
-const headersSupabase = {
-  apikey: SUPABASE_KEY,
-  Authorization: `Bearer ${SUPABASE_KEY}`,
-  "Content-Type": "application/json"
-};
+// Todos os dados ficam num único documento: dashboard/main, campo "data".
+let docRef = null;
+
+function firebaseConfigurado() {
+  const c = window.FIREBASE_CONFIG;
+  return !!(window.firebase && c && c.apiKey && c.projectId);
+}
+
+if (firebaseConfigurado()) {
+  firebase.initializeApp(window.FIREBASE_CONFIG);
+  docRef = firebase.firestore().collection("dashboard").doc("main");
+}
 
 // Só grava na nuvem depois de ter lido a nuvem com sucesso.
 // Assim, uma falha de rede ao abrir a página nunca sobrescreve
-// os dados reais com os dados locais ou de exemplo.
+// os dados reais com os dados locais.
 let servidorSincronizado = false;
 
 // Retorna { ok: true, data } quando o servidor respondeu (data = null se ainda
 // não há registro) ou { ok: false } quando não foi possível ler.
 async function carregarDoServidor() {
+  if (!docRef) return { ok: false };
   try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/dashboard?select=data&id=eq.main`, {
-      headers: headersSupabase
-    });
-    if (!res.ok) {
-      console.error("Servidor respondeu com erro ao carregar:", res.status);
-      return { ok: false };
-    }
-    const linhas = await res.json();
-    if (!Array.isArray(linhas)) return { ok: false };
-    return { ok: true, data: linhas.length > 0 ? linhas[0].data : null };
+    const snap = await docRef.get({ source: "server" });
+    return { ok: true, data: snap.exists ? snap.data().data || null : null };
   } catch (e) {
     console.error("Não foi possível carregar do servidor.", e);
     return { ok: false };
   }
 }
 
+// O Firestore não aceita "undefined"; o JSON remove esses campos.
+function paraFirestore(obj) {
+  return JSON.parse(JSON.stringify(obj));
+}
+
 async function salvarNoServidor() {
-  if (!servidorSincronizado) return;
+  if (!servidorSincronizado || !docRef) return;
   try {
-    await fetch(`${SUPABASE_URL}/rest/v1/dashboard?on_conflict=id`, {
-      method: "POST",
-      headers: { ...headersSupabase, Prefer: "resolution=merge-duplicates,return=minimal" },
-      body: JSON.stringify({ id: "main", data: dados })
+    await docRef.set({
+      data: paraFirestore(dados),
+      atualizadoEm: firebase.firestore.FieldValue.serverTimestamp()
     });
   } catch (e) {
     console.error("Não foi possível salvar no servidor.", e);
+    mostrarAviso("Não foi possível gravar a última alteração no banco de dados. Verifique a conexão e recarregue a página.");
   }
+}
+
+function mostrarAviso(texto) {
+  const banner = document.getElementById("offlineBanner");
+  if (texto) banner.textContent = texto;
+  banner.hidden = false;
 }
 
 let timerServidor;
@@ -356,6 +364,48 @@ window.addEventListener("beforeunload", () => {
     salvarNoServidor();
   }
 });
+
+/* ---------------- Tempo real: alterações de outras pessoas ---------------- */
+
+let remotoPendente = null;
+
+function editandoAgora() {
+  const el = document.activeElement;
+  if (!el || el === document.body) return false;
+  return el.matches("input, textarea, select, [contenteditable='true']");
+}
+
+function aplicarRemoto() {
+  if (!remotoPendente) return;
+  if (editandoAgora() || timerServidor) return; // aplica quando a pessoa terminar
+  const novo = normalizar(remotoPendente);
+  remotoPendente = null;
+  if (JSON.stringify(novo) === JSON.stringify(dados)) return;
+  dados = novo;
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(dados));
+  } catch (e) {
+    /* ignore */
+  }
+  renderizar();
+}
+
+document.addEventListener("focusout", () => setTimeout(aplicarRemoto, 150));
+setInterval(aplicarRemoto, 2000);
+
+function ouvirAlteracoes() {
+  if (!docRef) return;
+  docRef.onSnapshot(
+    snap => {
+      if (snap.metadata.hasPendingWrites || !snap.exists) return;
+      const remoto = snap.data().data;
+      if (!remoto) return;
+      remotoPendente = remoto;
+      aplicarRemoto();
+    },
+    e => console.error("Falha ao acompanhar alterações em tempo real.", e)
+  );
+}
 
 /* ------------------------------------------------------------------ */
 /* Cálculos                                                            */
@@ -1022,8 +1072,14 @@ async function iniciar() {
   } else {
     if (aplicarImportacoes(dados)) salvar();
     // Não foi possível ler a nuvem: mostra o aviso e não grava nada nela.
-    document.getElementById("offlineBanner").hidden = false;
+    mostrarAviso(
+      firebaseConfigurado()
+        ? null
+        : "Banco de dados ainda não configurado (firebase-config.js). As alterações ficam só neste navegador."
+    );
   }
+
+  if (servidorSincronizado) ouvirAlteracoes();
 
   limparFormulario(document.getElementById("fApresentacao").value);
   renderizar();
