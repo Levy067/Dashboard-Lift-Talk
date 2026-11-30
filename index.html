@@ -3,64 +3,194 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Dashboard Lift Talks</title>
-  <link rel="stylesheet" href="style.css?v=9">
+  <title>Lift Talks</title>
+  <link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
-  <header class="header">
-    <div class="header-brand">
-      <h1 class="title" id="title" contenteditable="true">Dashboard Lift Talks</h1>
-      <p class="company" id="company" contenteditable="true">Lift Contabilidade</p>
-    </div>
-    <div class="update-date">
-      <span class="update-label">Atualizado em</span>
-      <span class="update-value" id="updateDate" contenteditable="true"></span>
-    </div>
-  </header>
-
-  <main class="content">
-    <section class="card">
-      <div class="card-header">
-        <h2 class="card-title">Ranking de Apresentações</h2>
-        <button class="btn-add" id="btnAddRanking">+ Adicionar</button>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand">
+        <h1 class="brand-title" id="title" contenteditable="true">Lift Talks</h1>
+        <p class="brand-company" id="company" contenteditable="true">Lift Contabilidade</p>
       </div>
-      <div class="table-wrap">
-        <table class="ranking-table">
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>Nome</th>
-              <th>Apresentações</th>
-              <th class="actions-col"></th>
-            </tr>
-          </thead>
-          <tbody id="rankingBody"></tbody>
-        </table>
+      <nav class="nav" aria-label="Páginas">
+        <a class="nav-item" href="#ranking" data-page="ranking"><span class="nav-icon" aria-hidden="true">🏆</span>Ranking</a>
+        <a class="nav-item" href="#visao-geral" data-page="visao-geral"><span class="nav-icon" aria-hidden="true">📊</span>Visão geral</a>
+        <a class="nav-item" href="#calendario" data-page="calendario"><span class="nav-icon" aria-hidden="true">📅</span>Calendário</a>
+        <a class="nav-item" href="#avaliacoes" data-page="avaliacoes"><span class="nav-icon" aria-hidden="true">📝</span>Avaliações</a>
+      </nav>
+      <div class="sidebar-footer">
+        <span class="update-label">Atualizado em</span>
+        <span class="update-value" id="updateDate">—</span>
+        <span class="cycle-chip" id="cycleChip"></span>
       </div>
-    </section>
+    </aside>
 
-    <section class="card">
-      <div class="card-header">
-        <h2 class="card-title">Próximas Apresentações</h2>
-        <button class="btn-add" id="btnAddSchedule">+ Adicionar</button>
+    <main class="main">
+      <div class="offline-banner" id="offlineBanner" hidden>
+        Sem conexão com o banco de dados. As alterações ficam só neste navegador e não serão gravadas na nuvem. Recarregue a página para tentar de novo.
       </div>
-      <div class="table-wrap">
-        <table class="schedule-table">
-          <thead>
-            <tr>
-              <th>Data</th>
-              <th>Apresentador</th>
-              <th class="actions-col"></th>
-            </tr>
-          </thead>
-          <tbody id="scheduleBody"></tbody>
-        </table>
-      </div>
-    </section>
-  </main>
 
-  <p class="hint">Clique no campo que quiser para editar. Para excluir uma linha, passe o mouse sobre ela. Título e empresa também são editáveis.</p>
+      <!-- RANKING -->
+      <section class="page" id="page-ranking">
+        <header class="page-header">
+          <h2>Ranking</h2>
+          <p class="page-sub" id="rankingSub"></p>
+        </header>
+        <div class="grid-2">
+          <article class="card">
+            <div class="card-header">
+              <h3 class="card-title">🦅 Águia · melhor performance</h3>
+            </div>
+            <p class="card-note">Média geral de todas as apresentações avaliadas no ciclo (Tempo, Slide, Fala, Postura e Conteúdo, notas de 1 a 5).</p>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>#</th><th>Apresentador</th><th>Média</th><th class="num">Talks avaliadas</th></tr></thead>
+                <tbody id="aguiaBody"></tbody>
+              </table>
+            </div>
+          </article>
+          <article class="card">
+            <div class="card-header">
+              <h3 class="card-title">🐜 Formiga · mais apresentações</h3>
+            </div>
+            <p class="card-note">Cada apresentação realizada no ciclo vale 1 ponto.</p>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>#</th><th>Apresentador</th><th class="num">Pontos</th></tr></thead>
+                <tbody id="formigaBody"></tbody>
+              </table>
+            </div>
+          </article>
+        </div>
+      </section>
 
-  <script src="script.js?v=9"></script>
+      <!-- VISÃO GERAL -->
+      <section class="page" id="page-visao-geral" hidden>
+        <header class="page-header">
+          <h2>Visão geral</h2>
+          <p class="page-sub">Resumo do ciclo de apresentações</p>
+        </header>
+
+        <article class="card cycle-card">
+          <div class="cycle-dates">
+            <label>Início do ciclo<input type="date" id="cicloInicio"></label>
+            <label>Fim do ciclo<input type="date" id="cicloFim"></label>
+          </div>
+          <div class="cycle-progress">
+            <div class="progress-track"><div class="progress-bar" id="cicloBar"></div></div>
+            <p class="progress-label" id="cicloLabel"></p>
+          </div>
+        </article>
+
+        <div class="kpis" id="kpis"></div>
+
+        <div class="grid-2">
+          <article class="card">
+            <div class="card-header"><h3 class="card-title">Próximas apresentações</h3></div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Data</th><th>Apresentador</th><th>Tema</th></tr></thead>
+                <tbody id="proximasBody"></tbody>
+              </table>
+            </div>
+          </article>
+          <article class="card">
+            <div class="card-header"><h3 class="card-title">Talks feitas no ciclo</h3></div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Data</th><th>Apresentador</th><th>Tema</th><th class="num">Média</th></tr></thead>
+                <tbody id="feitasBody"></tbody>
+              </table>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- CALENDÁRIO -->
+      <section class="page" id="page-calendario" hidden>
+        <header class="page-header page-header-row">
+          <div>
+            <h2>Calendário de apresentações</h2>
+            <p class="page-sub">Edite direto na tabela. As alterações são gravadas automaticamente.</p>
+          </div>
+          <button class="btn btn-primary" id="btnAddApresentacao" type="button">+ Nova apresentação</button>
+        </header>
+        <article class="card">
+          <div class="table-wrap">
+            <table class="calendar-table">
+              <thead>
+                <tr><th>Data</th><th>Apresentador</th><th>Tema</th><th>Situação</th><th>Link do YouTube</th><th class="num">Avaliações</th><th class="actions-col"></th></tr>
+              </thead>
+              <tbody id="calendarioBody"></tbody>
+            </table>
+          </div>
+        </article>
+        <datalist id="listaApresentadores"></datalist>
+      </section>
+
+      <!-- AVALIAÇÕES -->
+      <section class="page" id="page-avaliacoes" hidden>
+        <header class="page-header">
+          <h2>Avaliações</h2>
+          <p class="page-sub">Ficha de avaliação Lift Talks · escala de 1 (abaixo do esperado) a 5 (excepcional)</p>
+        </header>
+
+        <article class="card">
+          <div class="card-header"><h3 class="card-title" id="formTitle">Nova avaliação</h3></div>
+          <form class="eval-form" id="evalForm" autocomplete="off">
+            <div class="form-grid">
+              <label class="span-2">Apresentação
+                <select id="fApresentacao" required></select>
+              </label>
+              <label>Avaliador
+                <input type="text" id="fAvaliador" required placeholder="Nome de quem avalia">
+              </label>
+              <label>Duração (min)
+                <input type="number" id="fDuracao" min="0" max="120" step="1" placeholder="Ex.: 12">
+              </label>
+            </div>
+
+            <div class="criteria" id="criteria"></div>
+
+            <div class="form-grid">
+              <label class="span-2">Pontos fortes
+                <textarea id="fFortes" rows="3"></textarea>
+              </label>
+              <label class="span-2">O que melhorar
+                <textarea id="fMelhorar" rows="3"></textarea>
+              </label>
+            </div>
+
+            <div class="form-actions">
+              <span class="form-total" id="formTotal"></span>
+              <span class="form-error" id="formError"></span>
+              <button type="button" class="btn btn-ghost" id="btnCancelar" hidden>Cancelar edição</button>
+              <button type="submit" class="btn btn-primary" id="btnSalvarAval">Salvar avaliação</button>
+            </div>
+          </form>
+        </article>
+
+        <article class="card">
+          <div class="card-header"><h3 class="card-title">Avaliações registradas</h3></div>
+          <div class="table-wrap">
+            <table class="eval-table">
+              <thead>
+                <tr><th>Data</th><th>Apresentador</th><th>Tema</th><th>Avaliador</th><th class="num">Tempo</th><th class="num">Slide</th><th class="num">Fala</th><th class="num">Postura</th><th class="num">Conteúdo</th><th class="num">Média</th><th class="actions-col"></th></tr>
+              </thead>
+              <tbody id="avaliacoesBody"></tbody>
+            </table>
+          </div>
+        </article>
+
+        <details class="card guide">
+          <summary>Guia de notas · o que significa cada nota em cada critério</summary>
+          <div id="guideBody"></div>
+        </details>
+      </section>
+    </main>
+  </div>
+
+  <script src="script.js?v=10"></script>
 </body>
 </html>
