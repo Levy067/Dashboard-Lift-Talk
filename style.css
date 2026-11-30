@@ -792,11 +792,6 @@ tr.fora-ciclo {
 .nota-4 { color: var(--green); }
 .nota-5 { color: var(--green); background: var(--green-soft); }
 
-.eval-table tr[title] td:nth-child(4)::after {
-  content: " 💬";
-  font-size: 12px;
-}
-
 /* ---------------- Guia ---------------- */
 
 .guide summary {
@@ -914,4 +909,14 @@ tr.fora-ciclo {
   .span-2 {
     grid-column: span 1;
   }
+}
+
+.btn-edit {
+  width: auto;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+.actions-wide {
+  width: 110px;
 }

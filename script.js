@@ -536,9 +536,9 @@ function renderizarVisaoGeral() {
 function linkYoutube(ap) {
   const url = (ap.youtube || "").trim();
   if (/^https?:\/\//i.test(url)) {
-    return `<a class="yt-badge" href="${escapar(url)}" target="_blank" rel="noopener">▶ YouTube</a>`;
+    return `<a class="yt-badge" href="${escapar(url)}" target="_blank" rel="noopener">YouTube</a>`;
   }
-  return `<span class="yt-badge">▶ YouTube</span>`;
+  return `<span class="yt-badge">YouTube</span>`;
 }
 
 function renderizarCalendario() {
@@ -732,7 +732,7 @@ function renderizarAvaliacoes() {
           ${CRITERIOS.map(c => `<td class="num nota nota-${av.notas?.[c.id] || 0}">${av.notas?.[c.id] ?? "—"}</td>`).join("")}
           <td class="num count-col">${formatarNota(mediaAvaliacao(av))}</td>
           <td class="actions-col actions-wide">
-            <button type="button" class="btn-edit" title="Editar avaliação" aria-label="Editar avaliação">✎</button>
+            <button type="button" class="btn-edit" title="Editar avaliação" aria-label="Editar avaliação">Editar</button>
             <button type="button" class="btn-delete" title="Excluir avaliação" aria-label="Excluir avaliação">×</button>
           </td>
         </tr>`;
