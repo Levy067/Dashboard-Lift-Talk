@@ -282,7 +282,7 @@ let dados = carregarLocal();
 /* Firebase (Firestore)                                                */
 /* ------------------------------------------------------------------ */
 
-// Todos os dados ficam num único documento: dashboard/main, campo "data".
+// Todos os dados ficam num único documento: lift_talks/main, campo "data".
 let docRef = null;
 
 function firebaseConfigurado() {
@@ -292,7 +292,7 @@ function firebaseConfigurado() {
 
 if (firebaseConfigurado()) {
   firebase.initializeApp(window.FIREBASE_CONFIG);
-  docRef = firebase.firestore().collection("dashboard").doc("main");
+  docRef = firebase.firestore().collection("lift_talks").doc("main");
 }
 
 // Só grava na nuvem depois de ter lido a nuvem com sucesso.
